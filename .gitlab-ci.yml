@@ -1,0 +1,30 @@
+stages:
+  - deploy
+
+variables:
+  EC2_USER: ec2-user
+  EC2_HOST: <EC2_PUBLIC_IP>
+  APP_DIR: /home/ec2-user/python-app
+
+before_script:
+  - mkdir -p ~/.ssh
+  - echo "$EC2_SSH_KEY" | tr -d '\r' > ~/.ssh/id_rsa
+  - chmod 600 ~/.ssh/id_rsa
+  - ssh-keyscan -H $EC2_HOST >> ~/.ssh/known_hosts
+
+deploy:
+  stage: deploy
+  script:
+    # Copy files to EC2
+    - scp app.py requirements.txt $EC2_USER@$EC2_HOST:$APP_DIR/
+
+    # SSH into EC2 and run app
+    - |
+      ssh $EC2_USER@$EC2_HOST << EOF
+        cd $APP_DIR
+        pkill -f app.py || true
+        pip3 install --user -r requirements.txt
+        nohup python3 app.py > app.log 2>&1 &
+      EOF
+  only:
+    - main
